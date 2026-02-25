@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromptVault</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <!-- ═══════════════════════  HEADER  ════════════════════════════ -->
+  <header class="header">
+    <div class="header-left">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-text">PromptVault</span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="exportBtn" title="Dışa Aktar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+      <button class="icon-btn" id="importBtn" title="İçe Aktar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </button>
+      <button class="btn-primary" id="addPromptBtn">+ Prompt Ekle</button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════  SEARCH  ════════════════════════════ -->
+  <div class="search-bar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="text" id="searchInput" placeholder="Prompt ara..." autocomplete="off" />
+    <button class="clear-search" id="clearSearch" style="display:none;" title="Temizle">✕</button>
+  </div>
+
+  <!-- ═══════════════════════  CATEGORIES  ════════════════════════ -->
+  <div class="categories-wrapper">
+    <div class="categories" id="categoriesList">
+      <button class="cat-pill active" data-cat="all">
+        <span>🗂️</span> Tümü
+      </button>
+      <!-- dynamic categories injected here -->
+    </div>
+    <button class="cat-add-btn" id="addCatBtn" title="Yeni Kategori">+</button>
+  </div>
+
+  <!-- ═══════════════════════  PROMPTS LIST  ══════════════════════ -->
+  <main class="main">
+    <div class="prompts-list" id="promptsList">
+      <!-- dynamic content -->
+    </div>
+    <div class="empty-state" id="emptyState" style="display:none;">
+      <span class="empty-icon">📋</span>
+      <p>Henüz prompt yok</p>
+      <span class="empty-sub">İlk promptunu eklemek için butona tıkla</span>
+    </div>
+  </main>
+
+  <!-- status bar -->
+  <div class="statusbar" id="statusbar">
+    <span id="promptCount">0 prompt</span>
+  </div>
+
+  <!-- ═══════════════════════  MODALS  ════════════════════════════ -->
+
+  <!-- Add/Edit Prompt Modal -->
+  <div class="modal-overlay" id="promptModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Yeni Prompt</h2>
+        <button class="modal-close" id="closePromptModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Başlık</label>
+          <input type="text" id="promptTitle" placeholder="Prompt başlığı..." maxlength="100" />
+        </div>
+        <div class="form-group">
+          <label>Kategori</label>
+          <select id="promptCategory"></select>
+        </div>
+        <div class="form-group">
+          <label>Prompt İçeriği</label>
+          <textarea id="promptContent" placeholder="Promptunuzu buraya yazın..." rows="7"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Etiketler <span class="hint">(virgülle ayırın)</span></label>
+          <input type="text" id="promptTags" placeholder="gpt, yaratıcı, detaylı..." />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelPromptModal">İptal</button>
+        <button class="btn-primary" id="savePromptBtn">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Category Modal -->
+  <div class="modal-overlay" id="catModal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Yeni Kategori</h2>
+        <button class="modal-close" id="closeCatModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>İkon (Emoji)</label>
+          <input type="text" id="catIcon" placeholder="🎯" maxlength="2" />
+        </div>
+        <div class="form-group">
+          <label>Kategori Adı</label>
+          <input type="text" id="catName" placeholder="Kategori adı..." maxlength="30" />
+        </div>
+        <div class="form-group">
+          <label>Renk</label>
+          <div class="color-picks" id="colorPicks">
+            <span class="color-opt selected" data-color="#6366f1" style="background:#6366f1;"></span>
+            <span class="color-opt" data-color="#ec4899" style="background:#ec4899;"></span>
+            <span class="color-opt" data-color="#8b5cf6" style="background:#8b5cf6;"></span>
+            <span class="color-opt" data-color="#14b8a6" style="background:#14b8a6;"></span>
+            <span class="color-opt" data-color="#f59e0b" style="background:#f59e0b;"></span>
+            <span class="color-opt" data-color="#10b981" style="background:#10b981;"></span>
+            <span class="color-opt" data-color="#ef4444" style="background:#ef4444;"></span>
+            <span class="color-opt" data-color="#0ea5e9" style="background:#0ea5e9;"></span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelCatModal">İptal</button>
+        <button class="btn-primary" id="saveCatBtn">Ekle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Prompt Modal -->
+  <div class="modal-overlay" id="viewModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="view-meta">
+          <h2 id="viewTitle"></h2>
+          <span class="view-cat-badge" id="viewCatBadge"></span>
+        </div>
+        <button class="modal-close" id="closeViewModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="view-content" id="viewContent"></div>
+        <div class="view-tags" id="viewTags"></div>
+        <div class="view-date" id="viewDate"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="viewDeleteBtn">🗑 Sil</button>
+        <button class="btn-outline" id="viewEditBtn">✏️ Düzenle</button>
+        <button class="btn-primary" id="viewCopyBtn">📋 Kopyala</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div class="modal-overlay" id="confirmModal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2>Emin misin?</h2>
+        <button class="modal-close" id="closeConfirm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">Bu prompt kalıcı olarak silinecek.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelDelete">İptal</button>
+        <button class="btn-danger" id="confirmDelete">Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Hidden import input -->
+  <input type="file" id="importInput" accept=".json" style="display:none;" />
+
+  <script src="db.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
