@@ -7,41 +7,42 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="popup.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 </head>
 <body>
   <!-- ═══════════════════════  HEADER  ════════════════════════════ -->
   <header class="header">
     <div class="header-left">
-      <span class="logo-icon">⚡</span>
+      <span class="logo-icon"><i class="fa-solid fa-bolt"></i></span>
       <span class="logo-text">PromptVault</span>
     </div>
     <div class="header-actions">
       <button class="icon-btn" id="exportBtn" title="Dışa Aktar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <i class="fa-solid fa-download"></i>
       </button>
       <button class="icon-btn" id="importBtn" title="İçe Aktar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <i class="fa-solid fa-upload"></i>
       </button>
-      <button class="btn-primary" id="addPromptBtn">+ Prompt Ekle</button>
+      <button class="btn-primary" id="addPromptBtn"><i class="fa-solid fa-plus"></i> Prompt Ekle</button>
     </div>
   </header>
 
   <!-- ═══════════════════════  SEARCH  ════════════════════════════ -->
   <div class="search-bar">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <i class="fa-solid fa-magnifying-glass search-icon"></i>
     <input type="text" id="searchInput" placeholder="Prompt ara..." autocomplete="off" />
-    <button class="clear-search" id="clearSearch" style="display:none;" title="Temizle">✕</button>
+    <button class="clear-search" id="clearSearch" style="display:none;" title="Temizle"><i class="fa-solid fa-xmark"></i></button>
   </div>
 
   <!-- ═══════════════════════  CATEGORIES  ════════════════════════ -->
   <div class="categories-wrapper">
     <div class="categories" id="categoriesList">
       <button class="cat-pill active" data-cat="all">
-        <span>🗂️</span> Tümü
+        <span><i class="fa-solid fa-folder-open"></i></span> Tümü
       </button>
       <!-- dynamic categories injected here -->
     </div>
-    <button class="cat-add-btn" id="addCatBtn" title="Yeni Kategori">+</button>
+    <button class="cat-add-btn" id="addCatBtn" title="Yeni Kategori"><i class="fa-solid fa-plus"></i></button>
   </div>
 
   <!-- ═══════════════════════  PROMPTS LIST  ══════════════════════ -->
@@ -50,7 +51,7 @@
       <!-- dynamic content -->
     </div>
     <div class="empty-state" id="emptyState" style="display:none;">
-      <span class="empty-icon">📋</span>
+      <span class="empty-icon"><i class="fa-solid fa-clipboard-list"></i></span>
       <p>Henüz prompt yok</p>
       <span class="empty-sub">İlk promptunu eklemek için butona tıkla</span>
     </div>
@@ -68,7 +69,7 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="modalTitle">Yeni Prompt</h2>
-        <button class="modal-close" id="closePromptModal">✕</button>
+        <button class="modal-close" id="closePromptModal"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -100,12 +101,12 @@
     <div class="modal modal-sm">
       <div class="modal-header">
         <h2>Yeni Kategori</h2>
-        <button class="modal-close" id="closeCatModal">✕</button>
+        <button class="modal-close" id="closeCatModal"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>İkon (Emoji)</label>
-          <input type="text" id="catIcon" placeholder="🎯" maxlength="2" />
+          <label>İkon Sınıfı (Örn: fa-solid fa-star)</label>
+          <input type="text" id="catIcon" placeholder="fa-solid fa-star" />
         </div>
         <div class="form-group">
           <label>Kategori Adı</label>
@@ -140,17 +141,18 @@
           <h2 id="viewTitle"></h2>
           <span class="view-cat-badge" id="viewCatBadge"></span>
         </div>
-        <button class="modal-close" id="closeViewModal">✕</button>
+        <button class="modal-close" id="closeViewModal"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="modal-body">
+        <div id="variablesContainer" style="display:none; flex-direction:column; gap:10px; margin-bottom: 10px;"></div>
         <div class="view-content" id="viewContent"></div>
         <div class="view-tags" id="viewTags"></div>
         <div class="view-date" id="viewDate"></div>
       </div>
       <div class="modal-footer">
-        <button class="btn-secondary" id="viewDeleteBtn">🗑 Sil</button>
-        <button class="btn-outline" id="viewEditBtn">✏️ Düzenle</button>
-        <button class="btn-primary" id="viewCopyBtn">📋 Kopyala</button>
+        <button class="btn-secondary" id="viewDeleteBtn"><i class="fa-solid fa-trash"></i> Sil</button>
+        <button class="btn-outline" id="viewEditBtn"><i class="fa-solid fa-pen"></i> Düzenle</button>
+        <button class="btn-primary" id="viewCopyBtn"><i class="fa-solid fa-copy"></i> Kopyala</button>
       </div>
     </div>
   </div>
@@ -160,7 +162,7 @@
     <div class="modal modal-sm">
       <div class="modal-header">
         <h2>Emin misin?</h2>
-        <button class="modal-close" id="closeConfirm">✕</button>
+        <button class="modal-close" id="closeConfirm"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="modal-body">
         <p class="confirm-text">Bu prompt kalıcı olarak silinecek.</p>
@@ -178,7 +180,6 @@
   <!-- Hidden import input -->
   <input type="file" id="importInput" accept=".json" style="display:none;" />
 
-  <script src="db.js"></script>
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

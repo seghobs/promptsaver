@@ -1,4 +1,18 @@
 /* ── popup.js ── PromptVault App Logic ─── */
+import {
+  getCategories,
+  addCategory,
+  deleteCategory,
+  seedDefaultCategories,
+  getPrompts,
+  searchPrompts,
+  addPrompt,
+  updatePrompt,
+  deletePrompt,
+  exportAllData,
+  importData,
+  updatePromptOrders
+} from './db.js';
 
 // ── State ────────────────────────────────
 let categories = [];
@@ -8,6 +22,10 @@ let deleteTarget = null;
 let selectedColor = '#6366f1';
 let viewingPromptId = null;
 let searchQuery = '';
+let currentVariables = {};
+let currentViewPrompt = null;
+let currentPrompts = [];
+let selectedIndex = -1;
 
 // ── Helpers ───────────────────────────────
 function formatDate(ts) {
@@ -17,7 +35,13 @@ function formatDate(ts) {
 
 function showToast(msg, type = '') {
     const t = document.getElementById('toast');
-    t.textContent = msg;
+    let icon = '';
+    if (msg.includes('✅')) { icon = '<i class="fa-solid fa-check"></i> '; msg = msg.replace('✅ ', '').replace('✅', ''); }
+    else if (msg.includes('❌')) { icon = '<i class="fa-solid fa-xmark"></i> '; msg = msg.replace('❌ ', '').replace('❌', ''); }
+    else if (msg.includes('⚠️')) { icon = '<i class="fa-solid fa-triangle-exclamation"></i> '; msg = msg.replace('⚠️ ', '').replace('⚠️', ''); }
+    else if (msg.includes('🗑️')) { icon = '<i class="fa-solid fa-trash"></i> '; msg = msg.replace('🗑️ ', '').replace('🗑️', ''); }
+    
+    t.innerHTML = icon + msg;
     t.className = 'toast show ' + type;
     clearTimeout(t._timer);
     t._timer = setTimeout(() => { t.className = 'toast'; }, 2500);
@@ -34,7 +58,7 @@ async function loadCategories() {
 }
 
 function getCatMeta(name) {
-    return categories.find(c => c.name === name) || { icon: '📦', color: '#64748b' };
+    return categories.find(c => c.name === name) || { icon: 'fa-solid fa-box', color: '#64748b' };
 }
 
 function renderCategoryPills() {
@@ -51,7 +75,7 @@ function renderCategoryPills() {
         btn.className = `cat-pill ${active ? 'active' : ''}`;
         btn.dataset.cat = cat.name;
         btn.style.setProperty('--cat-color', cat.color);
-        btn.innerHTML = `<span>${cat.icon}</span> ${cat.name}`;
+        btn.innerHTML = `<span><i class="${cat.icon}"></i></span> ${cat.name}`;
         btn.addEventListener('click', () => { currentCat = cat.name; renderCategoryPills(); loadPrompts(); });
         list.appendChild(btn);
     });
@@ -67,7 +91,7 @@ function renderCategoryPills() {
 function populateCategorySelect() {
     const sel = document.getElementById('promptCategory');
     sel.innerHTML = categories.map(c =>
-        `<option value="${c.name}">${c.icon} ${c.name}</option>`
+        `<option value="${c.name}">${c.name}</option>`
     ).join('');
 }
 
@@ -80,6 +104,8 @@ async function loadPrompts() {
     } else {
         prompts = await getPrompts(currentCat === 'all' ? null : currentCat);
     }
+    currentPrompts = prompts;
+    selectedIndex = -1;
     renderPrompts(prompts);
     document.getElementById('promptCount').textContent = `${prompts.length} prompt`;
 }
@@ -108,9 +134,9 @@ function renderPrompts(prompts) {
       <div class="prompt-card-header">
         <div class="prompt-card-title">${escapeHtml(p.title)}</div>
         <div class="prompt-card-actions">
-          <button class="card-action-btn copy-btn" title="Kopyala" data-id="${p.id}">📋</button>
-          <button class="card-action-btn edit-btn" title="Düzenle" data-id="${p.id}">✏️</button>
-          <button class="card-action-btn danger del-btn" title="Sil" data-id="${p.id}">🗑️</button>
+          <button class="card-action-btn copy-btn" title="Kopyala" data-id="${p.id}"><i class="fa-solid fa-copy"></i></button>
+          <button class="card-action-btn edit-btn" title="Düzenle" data-id="${p.id}"><i class="fa-solid fa-pen"></i></button>
+          <button class="card-action-btn danger del-btn" title="Sil" data-id="${p.id}"><i class="fa-solid fa-trash"></i></button>
         </div>
       </div>
       <div class="prompt-card-preview">${escapeHtml(p.content)}</div>
@@ -141,7 +167,42 @@ function renderPrompts(prompts) {
             triggerDelete(p.id);
         });
 
+        // Drag and drop
+        card.draggable = true;
+        card.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('text/plain', p.id);
+            card.classList.add('dragging');
+        });
+        card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+        });
+        card.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            const draggingCard = document.querySelector('.dragging');
+            if (draggingCard && draggingCard !== card) {
+                const bounding = card.getBoundingClientRect();
+                const offset = e.clientY - bounding.top;
+                if (offset > bounding.height / 2) {
+                    list.insertBefore(draggingCard, card.nextSibling);
+                } else {
+                    list.insertBefore(draggingCard, card);
+                }
+            }
+        });
+
         list.appendChild(card);
+    });
+
+    list.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        const cards = Array.from(list.querySelectorAll('.prompt-card'));
+        const orderUpdates = cards.map((c, i) => ({
+            id: Number(c.querySelector('.copy-btn').dataset.id),
+            order: i
+        }));
+        try {
+            await updatePromptOrders(orderUpdates);
+        } catch(err) { console.error('Sıralama güncellenemedi', err); }
     });
 }
 
@@ -159,19 +220,70 @@ function copyPrompt(content) {
 
 // ── View Modal ────────────────────────────
 function openViewModal(p) {
+    currentViewPrompt = p;
     viewingPromptId = p.id;
     document.getElementById('viewTitle').textContent = p.title;
     const meta = getCatMeta(p.category);
     const badge = document.getElementById('viewCatBadge');
-    badge.textContent = `${meta.icon} ${p.category}`;
+    badge.innerHTML = `<i class="${meta.icon}"></i> ${p.category}`;
     badge.style.background = `${meta.color}22`;
     badge.style.borderColor = `${meta.color}55`;
     badge.style.color = meta.color;
-    document.getElementById('viewContent').textContent = p.content;
+    
+    // Parse variables [Var]
+    const regex = /\[([^\]]+)\]/g;
+    const matches = [...p.content.matchAll(regex)];
+    const varNames = [...new Set(matches.map(m => m[1]))];
+    
+    const varContainer = document.getElementById('variablesContainer');
+    if (varNames.length > 0) {
+        varContainer.style.display = 'flex';
+        currentVariables = {};
+        varNames.forEach(v => currentVariables[v] = '');
+        
+        varContainer.innerHTML = varNames.map(v => `
+            <div class="form-group">
+                <label>${escapeHtml(v)}</label>
+                <input type="text" class="var-input" data-var="${escapeHtml(v)}" placeholder="Değer girin..." />
+            </div>
+        `).join('');
+        
+        varContainer.querySelectorAll('.var-input').forEach(inp => {
+            inp.addEventListener('input', (e) => {
+                currentVariables[e.target.dataset.var] = e.target.value;
+                renderViewContent();
+            });
+        });
+    } else {
+        varContainer.style.display = 'none';
+        currentVariables = {};
+    }
+    
+    renderViewContent();
+    
     const tagsEl = document.getElementById('viewTags');
     tagsEl.innerHTML = (p.tags || []).map(t => `<span class="tag-chip">#${t}</span>`).join('');
-    document.getElementById('viewDate').textContent = `📅 ${formatDate(p.createdAt)}`;
+    document.getElementById('viewDate').innerHTML = `<i class="fa-regular fa-calendar"></i> ${formatDate(p.createdAt)}`;
     openModal('viewModal');
+}
+
+function renderViewContent() {
+    if (!currentViewPrompt) return;
+    let html = escapeHtml(currentViewPrompt.content);
+    
+    Object.keys(currentVariables).forEach(v => {
+        const val = currentVariables[v] ? escapeHtml(currentVariables[v]) : `[${escapeHtml(v)}]`;
+        const displayHtml = currentVariables[v] ? `<span class="var-filled">${val}</span>` : `<span class="var-highlight">${val}</span>`;
+        const escapedVar = `\\[${escapeRegex(v)}\\]`;
+        const regex = new RegExp(escapedVar, 'g');
+        html = html.replace(regex, displayHtml);
+    });
+    
+    document.getElementById('viewContent').innerHTML = html;
+}
+
+function escapeRegex(string) {
+    return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 // ── Add/Edit Prompt Modal ─────────────────
@@ -257,7 +369,7 @@ function openCatModal() {
 
 async function saveCat() {
     const name = document.getElementById('catName').value.trim();
-    const icon = document.getElementById('catIcon').value.trim() || '📁';
+    const icon = document.getElementById('catIcon').value.trim() || 'fa-solid fa-folder';
     if (!name) { showToast('⚠️ Kategori adı zorunlu', 'error'); return; }
     try {
         await addCategory(name, icon, selectedColor);
@@ -351,8 +463,16 @@ function attachListeners() {
     // View modal
     document.getElementById('closeViewModal').addEventListener('click', () => closeModal('viewModal'));
     document.getElementById('viewCopyBtn').addEventListener('click', () => {
-        const content = document.getElementById('viewContent').textContent;
-        copyPrompt(content);
+        if (!currentViewPrompt) return;
+        let text = currentViewPrompt.content;
+        Object.keys(currentVariables).forEach(v => {
+            if (currentVariables[v]) {
+                const escapedVar = `\\[${escapeRegex(v)}\\]`;
+                const regex = new RegExp(escapedVar, 'g');
+                text = text.replace(regex, currentVariables[v]);
+            }
+        });
+        copyPrompt(text);
     });
     document.getElementById('viewEditBtn').addEventListener('click', async () => {
         if (!viewingPromptId) return;
@@ -385,6 +505,37 @@ function attachListeners() {
         if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
             e.preventDefault();
             openAddPromptModal();
+        }
+        
+        // Navigation logic
+        if (document.querySelector('.modal-overlay.open')) return;
+        const cards = document.querySelectorAll('.prompt-card');
+        if (!cards.length) return;
+        
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            selectedIndex = (selectedIndex + 1) % cards.length;
+            updateSelection(cards);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            selectedIndex = (selectedIndex - 1 + cards.length) % cards.length;
+            updateSelection(cards);
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (selectedIndex >= 0 && selectedIndex < cards.length) {
+                cards[selectedIndex].click();
+            }
+        }
+    });
+}
+
+function updateSelection(cards) {
+    cards.forEach((c, i) => {
+        if (i === selectedIndex) {
+            c.classList.add('focused');
+            c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+            c.classList.remove('focused');
         }
     });
 }

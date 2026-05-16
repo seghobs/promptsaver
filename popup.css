@@ -283,11 +283,36 @@ body {
   background: var(--cat-color, var(--accent));
   border-radius: 99px 0 0 99px;
 }
-.prompt-card:hover {
+.prompt-card.focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+.prompt-card.dragging {
+  opacity: 0.5;
+  box-shadow: none;
+  transform: scale(0.98);
+}
+.prompt-card:hover, .prompt-card.focused {
   border-color: rgba(255,255,255,.15);
   transform: translateY(-1px);
   box-shadow: 0 4px 20px rgba(0,0,0,.3);
 }
+
+.var-highlight {
+  color: var(--accent);
+  font-weight: 600;
+  background: rgba(99,102,241,.1);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.var-filled {
+  color: var(--success);
+  font-weight: 600;
+  background: rgba(16,185,129,.1);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
 
 .prompt-card-header {
   display: flex;

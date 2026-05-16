@@ -43,7 +43,7 @@ function openDB() {
 
 // ─── Categories ─────────────────────────────────────────────────────────────
 
-async function getCategories() {
+export async function getCategories() {
   const database = await openDB();
   return new Promise((resolve, reject) => {
     const tx = database.transaction(STORE_CATEGORIES, 'readonly');
@@ -54,7 +54,7 @@ async function getCategories() {
   });
 }
 
-async function addCategory(name, icon, color) {
+export async function addCategory(name, icon, color) {
   const database = await openDB();
   return new Promise((resolve, reject) => {
     const tx = database.transaction(STORE_CATEGORIES, 'readwrite');
@@ -65,7 +65,7 @@ async function addCategory(name, icon, color) {
   });
 }
 
-async function deleteCategory(id) {
+export async function deleteCategory(id) {
   const database = await openDB();
   return new Promise((resolve, reject) => {
     const tx = database.transaction(STORE_CATEGORIES, 'readwrite');
@@ -76,15 +76,15 @@ async function deleteCategory(id) {
   });
 }
 
-async function seedDefaultCategories() {
+export async function seedDefaultCategories() {
   const existing = await getCategories();
   if (existing.length > 0) return;
   const defaults = [
-    { name: 'Kod', icon: '💻', color: '#6366f1' },
-    { name: 'Görsel', icon: '🎨', color: '#ec4899' },
-    { name: 'Müzik', icon: '🎵', color: '#8b5cf6' },
-    { name: 'Yazı', icon: '✍️', color: '#14b8a6' },
-    { name: 'Diğer', icon: '📦', color: '#64748b' },
+    { name: 'Kod', icon: 'fa-solid fa-code', color: '#6366f1' },
+    { name: 'Görsel', icon: 'fa-solid fa-palette', color: '#ec4899' },
+    { name: 'Müzik', icon: 'fa-solid fa-music', color: '#8b5cf6' },
+    { name: 'Yazı', icon: 'fa-solid fa-pen-nib', color: '#14b8a6' },
+    { name: 'Diğer', icon: 'fa-solid fa-box', color: '#64748b' },
   ];
   for (const cat of defaults) {
     await addCategory(cat.name, cat.icon, cat.color);
@@ -93,7 +93,7 @@ async function seedDefaultCategories() {
 
 // ─── Prompts ─────────────────────────────────────────────────────────────────
 
-async function getPrompts(category = null) {
+export async function getPrompts(category = null) {
   const database = await openDB();
   return new Promise((resolve, reject) => {
     const tx = database.transaction(STORE_PROMPTS, 'readonly');
@@ -102,14 +102,19 @@ async function getPrompts(category = null) {
     req.onsuccess = () => {
       let results = req.result;
       if (category) results = results.filter(p => p.category === category);
-      results.sort((a, b) => b.createdAt - a.createdAt);
+      results.sort((a, b) => {
+         const orderA = a.order !== undefined ? a.order : 0;
+         const orderB = b.order !== undefined ? b.order : 0;
+         if (orderA !== orderB) return orderA - orderB;
+         return b.createdAt - a.createdAt; // fallback to newest first
+      });
       resolve(results);
     };
     req.onerror = () => reject(req.error);
   });
 }
 
-async function searchPrompts(query) {
+export async function searchPrompts(query) {
   const all = await getPrompts();
   const q = query.toLowerCase();
   return all.filter(p =>
@@ -119,7 +124,7 @@ async function searchPrompts(query) {
   );
 }
 
-async function addPrompt(title, content, category, tags = []) {
+export async function addPrompt(title, content, category, tags = []) {
   const database = await openDB();
   return new Promise((resolve, reject) => {
     const tx = database.transaction(STORE_PROMPTS, 'readwrite');
@@ -134,7 +139,7 @@ async function addPrompt(title, content, category, tags = []) {
   });
 }
 
-async function updatePrompt(id, title, content, category, tags = []) {
+export async function updatePrompt(id, title, content, category, tags = []) {
   const database = await openDB();
   return new Promise((resolve, reject) => {
     const tx = database.transaction(STORE_PROMPTS, 'readwrite');
@@ -151,7 +156,7 @@ async function updatePrompt(id, title, content, category, tags = []) {
   });
 }
 
-async function deletePrompt(id) {
+export async function deletePrompt(id) {
   const database = await openDB();
   return new Promise((resolve, reject) => {
     const tx = database.transaction(STORE_PROMPTS, 'readwrite');
@@ -162,13 +167,35 @@ async function deletePrompt(id) {
   });
 }
 
-async function exportAllData() {
+export async function updatePromptOrders(orderUpdates) {
+  const database = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(STORE_PROMPTS, 'readwrite');
+    const store = tx.objectStore(STORE_PROMPTS);
+    
+    orderUpdates.forEach(update => {
+       const req = store.get(update.id);
+       req.onsuccess = () => {
+         const p = req.result;
+         if (p) {
+           p.order = update.order;
+           store.put(p);
+         }
+       };
+    });
+    
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function exportAllData() {
   const prompts = await getPrompts();
   const categories = await getCategories();
   return JSON.stringify({ prompts, categories }, null, 2);
 }
 
-async function importData(jsonStr) {
+export async function importData(jsonStr) {
   const { prompts, categories } = JSON.parse(jsonStr);
   for (const cat of categories) {
     try { await addCategory(cat.name, cat.icon, cat.color); } catch (_) {}
